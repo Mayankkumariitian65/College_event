@@ -26,8 +26,7 @@ const registrationSchema = new mongoose.Schema(
   }
 );
 
-// Prevent duplicate active registrations.
-// A student can register again after cancelling.
+// Prevent duplicate active registrations
 registrationSchema.index(
   { student: 1, event: 1 },
   {

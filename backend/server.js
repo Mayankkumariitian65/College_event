@@ -14,8 +14,38 @@ dotenv.config();
 
 const app = express();
 
-// Middleware
-app.use(cors());
+// Allowed frontend URLs
+const allowedOrigins = [
+  "http://localhost:5173",
+  "https://frontend-ten-livid-sya6t4djwo.vercel.app"
+];
+
+if (process.env.CLIENT_URL) {
+  process.env.CLIENT_URL.split(",").forEach((url) => {
+    const cleanUrl = url.trim();
+    if (cleanUrl && !allowedOrigins.includes(cleanUrl)) {
+      allowedOrigins.push(cleanUrl);
+    }
+  });
+}
+
+// CORS Configuration
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      return callback(
+        new Error("Not allowed by CORS: " + origin)
+      );
+    },
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"]
+  })
+);
+
 app.use(express.json());
 
 // Database connection

@@ -4,26 +4,40 @@ const User = require("../models/User");
 
 const protect = async (req, res, next) => {
   try {
-    let token;
+    const authHeader = req.headers.authorization;
 
-    // Get token from Authorization header
-    if (
-      req.headers.authorization &&
-      req.headers.authorization.startsWith("Bearer ")
-    ) {
-      token = req.headers.authorization.split(" ")[1];
-    }
-
-    if (!token) {
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
       return res.status(401).json({
         message: "Not authorized. Token missing."
       });
     }
 
-    // Verify JWT
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    if (!process.env.JWT_SECRET) {
+      console.error("JWT_SECRET is missing");
 
-    // Find user from database
+      return res.status(500).json({
+        message: "Authentication service is not configured."
+      });
+    }
+
+    const token = authHeader.split(" ")[1];
+
+    let decoded;
+
+    try {
+      decoded = jwt.verify(token, process.env.JWT_SECRET);
+    } catch (error) {
+      return res.status(401).json({
+        message: "Invalid or expired token."
+      });
+    }
+
+    if (!decoded.id) {
+      return res.status(401).json({
+        message: "Invalid authentication token."
+      });
+    }
+
     const user = await User.findById(decoded.id).select("-password");
 
     if (!user) {
@@ -37,8 +51,10 @@ const protect = async (req, res, next) => {
     next();
 
   } catch (error) {
-    return res.status(401).json({
-      message: "Invalid or expired token."
+    console.error("Authentication Error:", error.message);
+
+    return res.status(500).json({
+      message: "Authentication failed due to server error."
     });
   }
 };

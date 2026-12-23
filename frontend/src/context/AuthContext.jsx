@@ -1,53 +1,83 @@
 
-import { createContext, useContext, useState, useEffect } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect
+} from "react";
+
 import API from "../services/api";
 
-const AuthContext = createContext();
+const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Restore user after page refresh
+  // Verify and restore session after page refresh
   useEffect(() => {
-    const savedUser = localStorage.getItem("user");
+    const restoreSession = async () => {
+      const token = localStorage.getItem("token");
 
-    if (savedUser) {
-      try {
-        setUser(JSON.parse(savedUser));
-      } catch {
-        localStorage.removeItem("user");
-        localStorage.removeItem("token");
+      if (!token) {
+        setLoading(false);
+        return;
       }
-    }
 
-    setLoading(false);
+      try {
+        const response = await API.get("/auth/profile");
+
+        const currentUser = response.data.user;
+
+        setUser(currentUser);
+        localStorage.setItem(
+          "user",
+          JSON.stringify(currentUser)
+        );
+
+      } catch (error) {
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+        setUser(null);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    restoreSession();
   }, []);
 
-  // Register
+  // Save authenticated session
+  const saveSession = (data) => {
+    localStorage.setItem("token", data.token);
+    localStorage.setItem("user", JSON.stringify(data.user));
+
+    setUser(data.user);
+  };
+
+  // Register student
   const register = async (userData) => {
-    const response = await API.post("/auth/register", userData);
+    const response = await API.post(
+      "/auth/register",
+      userData
+    );
 
-    const { token, user } = response.data;
-
-    localStorage.setItem("token", token);
-    localStorage.setItem("user", JSON.stringify(user));
-
-    setUser(user);
+    saveSession(response.data);
 
     return response.data;
   };
 
-  // Login
+  // Login student, organizer or admin
   const login = async (credentials) => {
-    const response = await API.post("/auth/login", credentials);
+    const response = await API.post(
+      "/auth/login",
+      {
+        email: credentials.email.trim().toLowerCase(),
+        password: credentials.password
+      }
+    );
 
-    const { token, user } = response.data;
-
-    localStorage.setItem("token", token);
-    localStorage.setItem("user", JSON.stringify(user));
-
-    setUser(user);
+    saveSession(response.data);
 
     return response.data;
   };
@@ -56,6 +86,7 @@ export const AuthProvider = ({ children }) => {
   const logout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
+
     setUser(null);
   };
 
@@ -75,7 +106,6 @@ export const AuthProvider = ({ children }) => {
   );
 };
 
-// Custom Hook
 export const useAuth = () => {
   return useContext(AuthContext);
 };

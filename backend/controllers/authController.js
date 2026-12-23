@@ -4,10 +4,14 @@ const jwt = require("jsonwebtoken");
 
 // Generate JWT Token
 const generateToken = (id, role) => {
+  if (!process.env.JWT_SECRET) {
+    throw new Error("JWT_SECRET is missing");
+  }
+
   return jwt.sign(
     { id, role },
     process.env.JWT_SECRET,
-    { expiresIn: "7d" }
+    { expiresIn: process.env.JWT_EXPIRES_IN || "7d" }
   );
 };
 
@@ -16,15 +20,23 @@ const registerUser = async (req, res) => {
   try {
     const { name, email, password } = req.body;
 
-    // Check required fields
-    if (!name || !email || !password) {
+    if (!name?.trim() || !email?.trim() || !password) {
       return res.status(400).json({
         message: "Please fill all required fields"
       });
     }
 
-    // Check existing user
-    const existingUser = await User.findOne({ email });
+    if (password.length < 6) {
+      return res.status(400).json({
+        message: "Password must be at least 6 characters"
+      });
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+
+    const existingUser = await User.findOne({
+      email: normalizedEmail
+    });
 
     if (existingUser) {
       return res.status(409).json({
@@ -32,15 +44,16 @@ const registerUser = async (req, res) => {
       });
     }
 
-    // Create student
     const user = await User.create({
-      name,
-      email,
+      name: name.trim(),
+      email: normalizedEmail,
       password,
       role: "student"
     });
 
-    res.status(201).json({
+    const token = generateToken(user._id, user.role);
+
+    return res.status(201).json({
       message: "Registration successful",
       user: {
         id: user._id,
@@ -48,13 +61,21 @@ const registerUser = async (req, res) => {
         email: user.email,
         role: user.role
       },
-      token: generateToken(user._id, user.role)
+      token
     });
 
   } catch (error) {
-    res.status(500).json({
+    console.error("Registration Error:", error);
+
+    if (error.code === 11000) {
+      return res.status(409).json({
+        message: "Email already registered"
+      });
+    }
+
+    return res.status(500).json({
       message: "Registration failed",
-      error: error.message
+      message_detail: error.message
     });
   }
 };
@@ -64,15 +85,16 @@ const loginUser = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    if (!email || !password) {
+    if (!email?.trim() || !password) {
       return res.status(400).json({
         message: "Email and password are required"
       });
     }
 
-    // Find user
+    const normalizedEmail = email.toLowerCase().trim();
+
     const user = await User.findOne({
-      email: email.toLowerCase().trim()
+      email: normalizedEmail
     });
 
     if (!user) {
@@ -81,7 +103,6 @@ const loginUser = async (req, res) => {
       });
     }
 
-    // Verify password
     const isMatch = await user.comparePassword(password);
 
     if (!isMatch) {
@@ -90,7 +111,9 @@ const loginUser = async (req, res) => {
       });
     }
 
-    res.status(200).json({
+    const token = generateToken(user._id, user.role);
+
+    return res.status(200).json({
       message: "Login successful",
       user: {
         id: user._id,
@@ -98,13 +121,15 @@ const loginUser = async (req, res) => {
         email: user.email,
         role: user.role
       },
-      token: generateToken(user._id, user.role)
+      token
     });
 
   } catch (error) {
-    res.status(500).json({
+    console.error("Login Error:", error);
+
+    return res.status(500).json({
       message: "Login failed",
-      error: error.message
+      message_detail: error.message
     });
   }
 };

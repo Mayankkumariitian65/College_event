@@ -19,10 +19,10 @@ const {
 const { protect } = require("../middleware/authMiddleware");
 const { authorizeRoles } = require("../middleware/roleMiddleware");
 
-// Public routes
+// Public: View events
 router.get("/", getEvents);
 
-// Organizer/Admin: Get own events or all events (admin)
+// Organizer/Admin: View own events or all events
 router.get(
   "/my",
   protect,
@@ -30,7 +30,7 @@ router.get(
   getMyEvents
 );
 
-// Student registration
+// Student: Register for event
 router.post(
   "/:id/register",
   protect,
@@ -38,7 +38,7 @@ router.post(
   registerForEvent
 );
 
-// Organizer: View registered students
+// Organizer/Admin: View event registrations
 router.get(
   "/:id/registrations",
   protect,
@@ -46,7 +46,7 @@ router.get(
   getEventRegistrations
 );
 
-// Organizer/Admin: Event management
+// Organizer/Admin: Create event
 router.post(
   "/",
   protect,
@@ -54,8 +54,10 @@ router.post(
   createEvent
 );
 
+// Public: View single event
 router.get("/:id", getEventById);
 
+// Organizer/Admin: Update event
 router.put(
   "/:id",
   protect,
@@ -63,6 +65,7 @@ router.put(
   updateEvent
 );
 
+// Organizer/Admin: Cancel event
 router.patch(
   "/:id/cancel",
   protect,

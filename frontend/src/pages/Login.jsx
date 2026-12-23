@@ -24,6 +24,7 @@ function Login() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
     setError("");
     setLoading(true);
 
@@ -31,15 +32,30 @@ function Login() {
       const response = await login(formData);
       const role = response.user.role;
 
-      if (role === "organizer" || role === "admin") {
-        navigate("/dashboard");
+      if (role === "admin" || role === "organizer") {
+        navigate("/dashboard", { replace: true });
+      } else if (role === "student") {
+        navigate("/events", { replace: true });
       } else {
-        navigate("/events");
+        setError("Invalid user role.");
       }
+
     } catch (err) {
-      setError(
-        err.response?.data?.message || "Login failed. Please try again."
-      );
+      console.error("Login error:", err);
+
+      if (err.response) {
+        setError(
+          err.response.data.message ||
+          "Invalid email or password."
+        );
+      } else if (err.request) {
+        setError(
+          "Cannot connect to server. Please try again."
+        );
+      } else {
+        setError("Something went wrong.");
+      }
+
     } finally {
       setLoading(false);
     }
@@ -48,14 +64,21 @@ function Login() {
   return (
     <div className="auth-container">
       <div className="auth-card">
+
         <h2>Welcome Back!</h2>
         <p>Login to your College Event account</p>
 
-        {error && <div className="error-message">{error}</div>}
+        {error && (
+          <div className="error-message">
+            {error}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit}>
+
           <div className="form-group">
             <label>Email Address</label>
+
             <input
               type="email"
               name="email"
@@ -68,6 +91,7 @@ function Login() {
 
           <div className="form-group">
             <label>Password</label>
+
             <input
               type="password"
               name="password"
@@ -81,11 +105,15 @@ function Login() {
           <button type="submit" disabled={loading}>
             {loading ? "Logging in..." : "Login"}
           </button>
+
         </form>
 
         <p className="auth-footer">
-          Don't have an account? <Link to="/register">Register</Link>
+          Don't have an account?
+          {" "}
+          <Link to="/register">Register</Link>
         </p>
+
       </div>
     </div>
   );

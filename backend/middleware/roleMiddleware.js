@@ -14,7 +14,7 @@ const authorizeRoles = (...roles) => {
       });
     }
 
-    next();
+    return next();
   };
 };
 
